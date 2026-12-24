@@ -1,6 +1,6 @@
 // A real Pi Roam session on a Vibe model, with a scripted `vibe-acp`: its tool call runs in Pi Roam.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import os, { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,11 +28,18 @@ import {
 import {
   owner as machineOwner,
   type PagePerson,
+  person,
   type TestServer,
   testServer,
   within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
+
+import {
+  VibeModels,
+  type VibeSettings,
+  type VibeSettingsChange,
+} from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FAKE = join(
@@ -59,13 +66,7 @@ beforeEach(async () => {
   deadline = Date.now() + 40_000;
   scratch = await mkdtemp(join(tmpdir(), "vibe-test-"));
   process.env.VIBE_ACP_BIN = process.execPath;
-  process.env.PI_ROAM_VIBE_ARGS = JSON.stringify([
-    FAKE,
-    "--behavior",
-    "mcp-tool",
-    "--spawn-log",
-    join(scratch, "spawns"),
-  ]);
+  behave("mcp-tool");
   process.env.VIBE_HOME = join(scratch, "home");
   t = await testServer({ plugins: [await staged()] }, context);
   owner = await machineOwner(t, context);
@@ -75,6 +76,19 @@ afterEach(async () => {
   await t?.close(context);
   await rm(scratch, { recursive: true, force: true });
 });
+
+/** Chooses what the scripted agent does; processes started later follow it. */
+function behave(behavior: string): void {
+  process.env.PI_ROAM_VIBE_ARGS = JSON.stringify([
+    FAKE,
+    "--behavior",
+    behavior,
+    "--spawn-log",
+    join(scratch, "spawns"),
+    "--report",
+    join(scratch, "report-{pid}.json"),
+  ]);
+}
 
 /** A copy of the plugin with only the packages that Pi Roam installs for it: no development or peer ones. */
 async function staged(): Promise<string> {
@@ -259,4 +273,142 @@ it("continues a conversation after Pi Roam restarts", async () => {
   await gone(before);
   assert.match(textOf((await say(session, "second")).at(-1)), RESULT);
   assert.ok((await started()).length > before.length);
+});
+
+type Report = {
+  readonly permissionOutcomes: readonly string[];
+  readonly env: { readonly VIBE_DEFAULT_AGENT: string | null };
+};
+
+/** What the agent processes that were prompted reported when they ended. */
+async function reports(): Promise<Report[]> {
+  const names = (await readdir(scratch)).filter((name) =>
+    /^report-\d+\.json$/.test(name),
+  );
+  const all = await Promise.all(
+    names.map(
+      async (name) =>
+        JSON.parse(await readFile(join(scratch, name), "utf8")) as Report & {
+          readonly prompts: readonly string[];
+        },
+    ),
+  );
+  return all.filter(({ prompts }) => prompts.length > 0);
+}
+
+/** Changes the plugin's settings as `who`. */
+async function configure(
+  change: VibeSettingsChange,
+  who: PagePerson = owner,
+): Promise<VibeSettings> {
+  return (await t.client(who, context)).root(async (ctx) => {
+    const things = await ctx.get(ThingsList, {
+      workspace: await piOf(),
+      kind: VibeModels.name,
+      from: "here",
+    });
+    const [row] = (
+      await until(
+        things.list,
+        (l) => l.rows.length > 0,
+        within("provider", ctx),
+      )
+    ).rows;
+    const provider = await ctx.get(VibeModels.contract, {
+      workspace: await piOf(),
+      thing: idOf(VibeModels, row!)!,
+    });
+    const edit = withTicks(provider, "edit");
+    if (edit === undefined) {
+      throw new Error("no Edit");
+    }
+    return edit.configure(change, ctx);
+  }, context);
+}
+
+async function piOf() {
+  return t.host.root(
+    async (ctx) => (await ctx.get(Things, {})).pi({}, ctx),
+    context,
+  );
+}
+
+const CASES = [
+  {
+    name: "refuses Vibe's own tools by default",
+    change: {},
+    agent: "pi-bridge",
+    outcome: "cancelled",
+  },
+  {
+    name: "gives auto approval no effect while Vibe's own tools are off",
+    change: { autoApprove: true },
+    agent: "pi-bridge",
+    outcome: "cancelled",
+  },
+  {
+    name: "refuses requests when only Vibe's own tools are on",
+    change: { ownTools: true },
+    agent: null,
+    outcome: "cancelled",
+  },
+  {
+    name: "approves requests when both are on",
+    change: { ownTools: true, autoApprove: true },
+    agent: null,
+    outcome: "selected:allow_once",
+  },
+] as const;
+
+for (const { agent, change, name, outcome } of CASES) {
+  it(name, async () => {
+    behave("normal");
+    await configure(change);
+    await say(await start(), "first");
+    await t.close(context);
+    const [report, ...others] = await poll(async () => {
+      const found = await reports();
+      return found.length > 0 ? found : undefined;
+    }, "the agent's report");
+    assert.deepEqual(others, []);
+    assert.equal(report?.env.VIBE_DEFAULT_AGENT, agent);
+    assert.deepEqual(report?.permissionOutcomes, [outcome]);
+  });
+}
+
+it("applies a change to a session that is already open, and keeps it over a restart", async () => {
+  behave("normal");
+  const session = await start();
+  await say(session, "first");
+  await configure({ ownTools: true, autoApprove: true });
+  await say(session, "second");
+  // eslint-disable-next-line require-atomic-updates -- Cases run one at a time.
+  t = await t.restart(context);
+  assert.deepEqual(await configure({ idleMinutes: 5 }), {
+    command: "",
+    idleMinutes: 5,
+    ownTools: true,
+    autoApprove: true,
+  });
+  const outcomes = (await reports()).flatMap((r) => r.permissionOutcomes);
+  assert.deepEqual(outcomes.sort(), ["cancelled", "selected:allow_once"]);
+});
+
+it("refuses a path that is not a program and settings out of range", async () => {
+  await assert.rejects(configure({ command: "vibe-acp" }), /full path/);
+  await assert.rejects(configure({ command: scratch }), /not a program/);
+  await assert.rejects(configure({ idleMinutes: 0 }));
+  assert.equal(
+    (await configure({ command: process.execPath })).command,
+    process.execPath,
+  );
+});
+
+it("does not let an Editor change the settings", async () => {
+  const ann = await person(
+    t,
+    { name: "Ann", in: [await piOf()], role: "editor" },
+    context,
+  );
+  await assert.rejects(configure({ autoApprove: true }, ann), /no Edit/);
 });

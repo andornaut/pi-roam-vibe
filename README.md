@@ -9,8 +9,8 @@ Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. R
 
 - Adds a **Mistral Vibe** provider to the model picker, beside the built-in Mistral provider, which uses an API key.
 - Reads the model list, thinking levels and context sizes from the installed Vibe.
-- Runs every tool call in Pi Roam, with Pi Roam's tools, approvals and transcript. Vibe's own tools are turned off.
-- Keeps one Vibe session per conversation, so later turns send only what is new. A Vibe session unused for 15 minutes is closed, and the next turn opens another with the whole conversation.
+- Runs every tool call in Pi Roam, with Pi Roam's tools, approvals and transcript. Vibe's own tools are off unless you turn them on.
+- Keeps one Vibe session per conversation, so later turns send only what is new. A Vibe session unused for 15 minutes, or the time you set, is closed, and the next turn opens another with the whole conversation.
 
 ## Requirements
 
@@ -31,9 +31,20 @@ Restart Pi Roam if the Plugins page requests it. A foreground server started wit
 
 ## Configuration
 
-The plugin starts `~/.local/bin/vibe-acp` if it exists, and otherwise looks for `vibe-acp` on the `PATH` of the Pi Roam server. Set `VIBE_ACP_BIN` in the server's environment to use another file.
+Open **Settings** on the **Mistral Vibe** provider, or the same form in [Installation Settings](https://github.com/andornaut/pi-roam-installation-settings). The settings apply to the whole Pi, and only an Admin can change them. A change applies from each conversation's next message.
 
-The model list is read when Pi Roam starts. After a Vibe upgrade, choose **Refresh models** on the provider.
+| Setting                         | Default | Meaning                                                                                  |
+| ------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| Vibe's own tools                | Off     | Lets Vibe use its own file and shell tools beside Pi Roam's                              |
+| Auto approval                   | Off     | Approves Vibe's requests to use its own tools without asking. When off, they are refused |
+| vibe-acp path                   | Blank   | Full path of the program to start. Blank finds it automatically                          |
+| Close unused sessions (minutes) | 15      | How long an unused Vibe session stays open, from 1 to 1440                               |
+
+Auto approval has no effect while Vibe's own tools are off, because Pi Roam's tools never ask.
+
+With a blank path, the plugin uses `VIBE_ACP_BIN` from the server's environment, then `~/.local/bin/vibe-acp` if it exists, then `vibe-acp` on the server's `PATH`.
+
+The model list is read when Pi Roam starts and when the path changes. After a Vibe upgrade, refresh it in the same form.
 
 ## Usage
 
@@ -45,12 +56,15 @@ Prompts, tool definitions and tool results go to `vibe-acp`, which sends them to
 
 Each `vibe-acp` process gets a private temporary copy of Vibe's settings and sign-in files, so your Vibe settings stay as they are. A sign-in that Vibe renews is copied back, and the temporary folder is deleted when the process ends. Conversations are logged in Vibe's own session folder.
 
-Vibe reaches Pi Roam's tools through a server on `127.0.0.1` that requires a token made for each session. Requests to use a Vibe tool are denied.
+Vibe reaches Pi Roam's tools through a server on `127.0.0.1` that requires a token made for each session.
+
+With **Vibe's own tools** on, Vibe can also read files and run commands as the machine's Pi Roam user. Pi Roam does not show, log or check those actions, and with **Auto approval** on nobody is asked. Without it, Vibe still runs what its own rules allow without a request.
 
 Everyone who may use the provider uses the Vibe account of the machine's Pi Roam user.
 
 ## Limitations
 
+- Vibe's own tools run on the Pi Roam machine and start in an empty temporary folder, not in the project folder or on another machine that the session works on.
 - Images are not sent to the model.
 - A turn starts a few seconds later when it opens a new Vibe session.
 - Token counts show the size of the conversation, not what Vibe charges.

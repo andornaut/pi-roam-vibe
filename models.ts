@@ -1,17 +1,22 @@
 // The models `vibe-acp` offers, and the provider that offers them to agents.
 import { tmpdir } from "node:os";
+import { isAbsolute } from "node:path";
 
 import {
   BACKGROUND_CONTEXT,
   type Context,
   epochOf,
+  evolve,
   type FacetHost,
   invalid,
+  json,
   method,
   type Model,
+  nul,
   obj,
   type PiRoamPrincipal,
   reportError,
+  str,
   unknown,
   type Writable,
 } from "@earendil-works/pi-roam/v1";
@@ -34,8 +39,14 @@ import {
 } from "@earendil-works/pi-roam/v1/server/providers";
 import { discoverVibeModels } from "@juanbenjumea/pi-vibe-acp/models";
 
-import { VIBE_PROVIDER, VibeModels } from "./contract.ts";
-import { vibeArgs, vibeCommand } from "./environment.ts";
+import {
+  DEFAULT_SETTINGS,
+  VIBE_PROVIDER,
+  VibeModels,
+  VibeSettings,
+  VibeSettingsChange,
+} from "./contract.ts";
+import { isProgram, vibeArgs, vibeCommand } from "./environment.ts";
 import { messages } from "./messages.ts";
 import { vibePlugin } from "./plugin.ts";
 
@@ -46,8 +57,16 @@ const CATALOG_RETRY_MS = 60 * 1000;
 /** Vibe's start can take half a minute on a slow network. */
 const CATALOG_TIMEOUT_MS = 90 * 1000;
 
-/** The offered catalog, one for the whole Pi. */
-export const VibeModelsOffered = vibePlugin.local("models-offered", {
+/** The settings, one row for the whole Pi. */
+const Settings = vibePlugin.table("settings", {
+  version: 1,
+  columns: { id: str(), settings: json(VibeSettings, { version: 1 }) },
+  key: ["id"],
+});
+const SETTINGS_ID = "pi";
+
+/** Version 1 of the offered catalog, before settings. */
+const VibeModelsOfferedV1 = vibePlugin.local("models-offered", {
   version: 1,
   params: {},
   members: {
@@ -58,6 +77,14 @@ export const VibeModelsOffered = vibePlugin.local("models-offered", {
     refresh: method(obj({})),
   },
 });
+
+/** The offered catalog and the settings it is read with, one for the whole Pi. */
+export const VibeModelsOffered = evolve(VibeModelsOfferedV1, (e) =>
+  e
+    .addState("settings", VibeSettings)
+    .addMethod("configure", VibeSettingsChange, VibeSettings)
+    .addMethod("remove", obj({}), nul()),
+);
 
 const PromptCacheValue = vibePlugin.thingValue(VibeModels, "prompt-cache", {
   version: 1,
@@ -80,13 +107,26 @@ const INITIAL: Listing = {
 /** Serves the catalog and the seeded model provider on `host`. */
 export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
   host.serve(VibeModelsOffered, (_params, self) => {
+    const table = self.table(Settings);
+    const settings = self.writable<VibeSettings>(DEFAULT_SETTINGS);
     const listing = self.writable<Listing>(INITIAL);
     const schedule = new CheckSchedule();
-    schedule.dueAt(0);
+    schedule.dueAt(Number.POSITIVE_INFINITY);
+    self.open(
+      async (ctx) => {
+        const row = await self.tx(
+          async (tx) => tx.get(table, { id: SETTINGS_ID }),
+          ctx,
+        );
+        settings.set(row?.settings ?? DEFAULT_SETTINGS);
+        schedule.dueAt(0);
+      },
+      () => {},
+    );
     self.onLive((ctx) =>
       schedule.run(async (context) => {
         try {
-          await refresh(listing, false, context);
+          await refresh(listing, settings.value.command, false, context);
           schedule.dueAt(Number.POSITIVE_INFINITY);
         } catch (error) {
           if (context.abortSignal?.aborted === true) {
@@ -113,7 +153,45 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
         return found === undefined ? null : modelDefinition(found);
       },
       refresh: async () => {
-        await refresh(listing, true, BACKGROUND_CONTEXT);
+        await refresh(
+          listing,
+          settings.value.command,
+          true,
+          BACKGROUND_CONTEXT,
+        );
+        return null;
+      },
+      settings: self.derive([settings], ([now]) => now),
+      configure: async (change, ctx) => {
+        const command = change.command?.trim();
+        if (command !== undefined) {
+          await checkCommand(command);
+        }
+        const before = settings.value.command;
+        const next = await self.tx(async (tx) => {
+          const row = await tx.get(table, { id: SETTINGS_ID });
+          const now = row?.settings ?? DEFAULT_SETTINGS;
+          const written: VibeSettings = {
+            command: command ?? now.command,
+            idleMinutes: change.idleMinutes ?? now.idleMinutes,
+            ownTools: change.ownTools ?? now.ownTools,
+            autoApprove: change.autoApprove ?? now.autoApprove,
+          };
+          tx.put(table, { id: SETTINGS_ID, settings: written });
+          return written;
+        }, ctx);
+        settings.set(next);
+        if (next.command !== before) {
+          schedule.dueAt(0);
+        }
+        return next;
+      },
+      remove: async (_args, ctx) => {
+        await self.tx(async (tx) => {
+          tx.delete(table, { id: SETTINGS_ID });
+          return null;
+        }, ctx);
+        settings.set(DEFAULT_SETTINGS);
         return null;
       },
     };
@@ -149,14 +227,38 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
         promptCache: promptCache.value,
         setPromptCache: (change, ctx) =>
           setPromptCache(promptCache, change, ctx),
+        settings: () => offered.settings,
+        configure: (change, ctx) => offered.configure(change, ctx),
       };
     },
+    deleted: async (_thing, ctx) => {
+      const offered = await ctx.get(VibeModelsOffered, {});
+      await offered.remove({}, ctx);
+    },
   });
+}
+
+/** Refuses a path that is not a full path of a program. Empty is allowed: the program is then looked for. */
+async function checkCommand(command: string): Promise<void> {
+  if (command === "") {
+    return;
+  }
+  if (!isAbsolute(command)) {
+    throw invalid("args", "andornaut.vibe: the path is not a full path", {
+      message: messages.message("commandInvalid"),
+    });
+  }
+  if (!(await isProgram(command))) {
+    throw invalid("args", "andornaut.vibe: the path is not a program", {
+      message: messages.message("commandMissing"),
+    });
+  }
 }
 
 /** Asks `vibe-acp` for its models. A failure keeps the last list. */
 async function refresh(
   listing: Writable<Listing>,
+  configured: string,
   fresh: boolean,
   context: Context,
 ): Promise<void> {
@@ -168,7 +270,7 @@ async function refresh(
   try {
     const models = await discoverVibeModels({
       cwd: tmpdir(),
-      command: vibeCommand(),
+      command: vibeCommand(configured),
       env: { ...process.env },
       fresh,
       signal: AbortSignal.any(signals),
