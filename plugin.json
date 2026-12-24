@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "andornaut.vibe",
+  "version": "0.1.0",
+  "title": "Mistral Vibe",
+  "description": "Mistral Vibe's models in Pi Roam over the Agent Client Protocol, with Pi Roam's own tools and approvals.",
+  "requires": ["pi.providers"]
+}
