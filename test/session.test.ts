@@ -40,10 +40,6 @@ const FAKE = join(
   "node_modules/@juanbenjumea/pi-vibe-acp/tests/fake-agent.mjs",
 );
 
-/** Packages the plugin's build does not need, Pi Roam itself first. */
-const UNBUNDLED =
-  /node_modules\/(@earendil-works\/pi-roam|@?typescript|@?eslint|prettier|\.bin|jsdom|@rolldown|@esbuild)/;
-
 // The checks container runs as a user without a passwd entry.
 os.userInfo = (() => ({
   uid: 1,
@@ -80,7 +76,7 @@ afterEach(async () => {
   await rm(scratch, { recursive: true, force: true });
 });
 
-/** A copy of the plugin with its two dependencies: a plugin folder may not hold Pi Roam's own plugins. */
+/** A copy of the plugin with only the packages that Pi Roam installs for it: no development or peer ones. */
 async function staged(): Promise<string> {
   const to = join(scratch, "plugin");
   await cp(ROOT, to, {
@@ -90,10 +86,18 @@ async function staged(): Promise<string> {
         path.slice(ROOT.length),
       ),
   });
-  await cp(join(ROOT, "node_modules"), join(to, "node_modules"), {
-    recursive: true,
-    filter: (path) => !UNBUNDLED.test(path.slice(ROOT.length)),
-  });
+  const lock = JSON.parse(
+    await readFile(join(ROOT, "package-lock.json"), "utf8"),
+  ) as { packages: Record<string, { dev?: boolean; peer?: boolean }> };
+  const installed = Object.entries(lock.packages).filter(
+    ([path, { dev, peer }]) =>
+      path.lastIndexOf("node_modules/") === 0 && dev !== true && peer !== true,
+  );
+  await Promise.all(
+    installed.map(([path]) =>
+      cp(join(ROOT, path), join(to, path), { force: true, recursive: true }),
+    ),
+  );
   return to;
 }
 
