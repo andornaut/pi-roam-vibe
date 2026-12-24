@@ -41,7 +41,9 @@ Choose a model under **Mistral Vibe** in the model picker.
 
 ## Privacy and safety
 
-Prompts, tool definitions and tool results go to `vibe-acp`, which sends them to the services behind its models. Vibe signs in for itself: the plugin does not read its credentials, and Pi Roam stores none.
+Prompts, tool definitions and tool results go to `vibe-acp`, which sends them to the services behind its models. Vibe signs in for itself, and Pi Roam's own credential store holds nothing for it.
+
+Each `vibe-acp` process gets a private temporary copy of Vibe's settings and sign-in files, so your Vibe settings stay as they are. A sign-in that Vibe renews is copied back, and the temporary folder is deleted when the process ends. Conversations are logged in Vibe's own session folder.
 
 Vibe reaches Pi Roam's tools through a server on `127.0.0.1` that requires a token made for each session. Requests to use a Vibe tool are denied.
 
