@@ -25,6 +25,7 @@
     "*.ts",
     "*.tsx",
     "plugin.json",
+    "docs/migrate-to-pi-roam-vibe-acp.ts",
     "README.md",
     "LICENSE"
   ],
