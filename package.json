@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.11.0",
-    "@juanbenjumea/pi-vibe-acp": "https://codeload.github.com/andornaut/pi-vibe-acp/tar.gz/a4e993e945a59eeb8ffeef4533194f582096e723"
+    "@juanbenjumea/pi-vibe-acp": "https://codeload.github.com/andornaut/pi-vibe-acp/tar.gz/e9928e5e4c22d0db79c1546b5a1fea9a81a28f65"
   },
   "peerDependencies": {
     "@earendil-works/pi-roam": "^1.11.0"
