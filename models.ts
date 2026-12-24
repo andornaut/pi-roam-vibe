@@ -134,7 +134,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
           }
           schedule.dueIn(CATALOG_RETRY_MS);
           reportError(
-            "andornaut.vibe: the model catalog was not refreshed",
+            "andornaut.pi-roam-vibe-acp: the model catalog was not refreshed",
             error,
             context,
           );
@@ -220,7 +220,10 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
           source: "Mistral Vibe",
         }),
         signInAgain: async () => {
-          throw invalid("args", "andornaut.vibe: sign in with `vibe --setup`");
+          throw invalid(
+            "args",
+            "andornaut.pi-roam-vibe-acp: sign in with `vibe --setup`",
+          );
         },
         modelsRefreshedAt: self.derive([offered.refreshedAt], ([at]) => at),
         refreshModels: (_args, ctx) => offered.refresh({}, ctx),
@@ -244,14 +247,22 @@ async function checkCommand(command: string): Promise<void> {
     return;
   }
   if (!isAbsolute(command)) {
-    throw invalid("args", "andornaut.vibe: the path is not a full path", {
-      message: messages.message("commandInvalid"),
-    });
+    throw invalid(
+      "args",
+      "andornaut.pi-roam-vibe-acp: the path is not a full path",
+      {
+        message: messages.message("commandInvalid"),
+      },
+    );
   }
   if (!(await isProgram(command))) {
-    throw invalid("args", "andornaut.vibe: the path is not a program", {
-      message: messages.message("commandMissing"),
-    });
+    throw invalid(
+      "args",
+      "andornaut.pi-roam-vibe-acp: the path is not a program",
+      {
+        message: messages.message("commandMissing"),
+      },
+    );
   }
 }
 

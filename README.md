@@ -1,6 +1,6 @@
-# Mistral Vibe
+# pi-roam-vibe-acp
 
-[![Test](https://github.com/andornaut/pi-roam-vibe/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/andornaut/pi-roam-vibe/actions/workflows/test.yml)
+[![Test](https://github.com/andornaut/pi-roam-vibe-acp/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/andornaut/pi-roam-vibe-acp/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/license/MIT)
 
 Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. Requests go through Vibe's own `vibe-acp` program over the [Agent Client Protocol](https://agentclientprotocol.com/), signed in as you are in Vibe.
@@ -24,7 +24,7 @@ Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. R
 With Pi Roam running, install the plugin from this repository. The command asks for confirmation; noninteractive use requires `--yes`:
 
 ```bash
-pi-roam plugin install git:github.com/andornaut/pi-roam-vibe
+pi-roam plugin install git:github.com/andornaut/pi-roam-vibe-acp
 ```
 
 Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.

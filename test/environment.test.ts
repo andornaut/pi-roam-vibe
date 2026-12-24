@@ -20,5 +20,5 @@ it("prefers the path from Settings", () => {
 
 it("reads extra arguments only when they are set", () => {
   assert.equal(vibeArgs({}), undefined);
-  assert.deepEqual(vibeArgs({ PI_ROAM_VIBE_ARGS: '["a"]' }), ["a"]);
+  assert.deepEqual(vibeArgs({ PI_ROAM_VIBE_ACP_ARGS: '["a"]' }), ["a"]);
 });

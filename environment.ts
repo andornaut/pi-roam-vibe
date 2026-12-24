@@ -36,7 +36,7 @@ export async function isProgram(path: string): Promise<boolean> {
 export function vibeArgs(
   env: NodeJS.ProcessEnv = process.env,
 ): string[] | undefined {
-  return env.PI_ROAM_VIBE_ARGS === undefined
+  return env.PI_ROAM_VIBE_ACP_ARGS === undefined
     ? undefined
-    : (JSON.parse(env.PI_ROAM_VIBE_ARGS) as string[]);
+    : (JSON.parse(env.PI_ROAM_VIBE_ACP_ARGS) as string[]);
 }

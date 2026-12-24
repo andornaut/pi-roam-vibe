@@ -79,7 +79,7 @@ afterEach(async () => {
 
 /** Chooses what the scripted agent does; processes started later follow it. */
 function behave(behavior: string): void {
-  process.env.PI_ROAM_VIBE_ARGS = JSON.stringify([
+  process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify([
     FAKE,
     "--behavior",
     behavior,

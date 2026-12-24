@@ -53,7 +53,7 @@ export default defineFacet((host) => {
 
 /** The worker's Vibe sessions. They run in an empty folder: the prompt already holds the project's instructions. */
 async function openVibe(): Promise<Vibe> {
-  const folder = await mkdtemp(join(tmpdir(), "pi-roam-vibe-"));
+  const folder = await mkdtemp(join(tmpdir(), "pi-roam-vibe-acp-"));
   await writeFile(join(folder, "pi-bridge.toml"), AGENT_PROFILE);
   const cwd = await mkdtemp(join(folder, "work-"));
   let settings = DEFAULT_SETTINGS;
