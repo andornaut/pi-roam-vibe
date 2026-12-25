@@ -48,7 +48,7 @@ import {
   VibeSettings,
   VibeSettingsChange,
 } from "./contract.ts";
-import { isProgram, vibeArgs, vibeCommand } from "./environment.ts";
+import { isProgram, vibeCommand } from "./environment.ts";
 import { messages } from "./messages.ts";
 import { vibePlugin } from "./plugin.ts";
 
@@ -56,7 +56,7 @@ type ChatModel = Model<"vibe-acp">;
 
 /** How long after a failure Vibe is asked again. */
 const CATALOG_RETRY_MS = 60 * 1000;
-/** Vibe's start can take half a minute on a slow network. */
+/** Maximum time allowed for a catalog discovery attempt. */
 const CATALOG_TIMEOUT_MS = 90 * 1000;
 
 /** The settings, one row for the whole Pi. */
@@ -147,14 +147,19 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
     );
     self.onLive((ctx) =>
       schedule.run(async (context) => {
+        const command = settings.value.command;
         try {
-          await refresh(listing, save, settings.value.command, false, context);
-          schedule.dueAt(Number.POSITIVE_INFINITY);
+          await refresh(listing, save, command, false, context);
+          if (settings.value.command === command) {
+            schedule.dueAt(Number.POSITIVE_INFINITY);
+          }
         } catch (error) {
           if (context.abortSignal?.aborted === true) {
             throw error;
           }
-          schedule.dueIn(CATALOG_RETRY_MS);
+          if (settings.value.command === command) {
+            schedule.dueIn(CATALOG_RETRY_MS);
+          }
           reportError(
             "andornaut.pi-roam-vibe-acp: the model catalog was not refreshed",
             error,
@@ -221,6 +226,11 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
     };
   });
 
+  serveVibeProvider(host);
+}
+
+/** Serves the seeded model provider on `host`. */
+function serveVibeProvider(host: FacetHost<PiRoamPrincipal>): void {
   thingServer(host, VibeModels, {
     values: [PromptCacheValue],
     implement: ({ self, thing }) => {
@@ -238,7 +248,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
           }),
         ),
         models: self.list("models", offered.rows).value,
-        // Vibe signs in for itself: no key passes through Pi Roam.
+        // Vibe signs in for itself: Pi Roam passes only a placeholder API key.
         authorize: async () => ({
           auth: { apiKey: "external-process" },
           source: "Mistral Vibe",
@@ -314,7 +324,6 @@ async function refresh(
   if (context.abortSignal !== undefined) {
     signals.push(context.abortSignal);
   }
-  const args = vibeArgs();
   try {
     const found = await discoverVibeModels({
       cwd: tmpdir(),
@@ -322,7 +331,6 @@ async function refresh(
       env: { ...process.env },
       fresh,
       signal: AbortSignal.any(signals),
-      ...(args === undefined ? {} : { args }),
     });
     const models = usableModels(found, "Mistral Vibe's list");
     if (models.length === 0) {

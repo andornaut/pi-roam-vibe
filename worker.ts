@@ -22,10 +22,10 @@ import { createVibeProvider } from "@juanbenjumea/pi-vibe-acp/provider";
 import { VibeSessionPool } from "@juanbenjumea/pi-vibe-acp/session";
 
 import { DEFAULT_SETTINGS, VibeModels, type VibeSettings } from "./contract.ts";
-import { vibeArgs, vibeCommand } from "./environment.ts";
+import { vibeCommand } from "./environment.ts";
 import { vibePlugin } from "./plugin.ts";
 
-/** Allows the session's bridged tools only, so Vibe's own tools stay off, also ones a later Vibe adds. */
+/** The bridge-only profile allows only Pi Roam's tools, so later Vibe tools stay disabled too. */
 const AGENT_PROFILE = `display_name = "Pi Bridge"
 description = "Pi Roam's tools only"
 enabled_tools = ["pi_*", "mcp_pi.*"]
@@ -79,40 +79,49 @@ export default defineFacet((host) => {
   });
 });
 
-/** The worker's Vibe sessions. They run in an empty folder: the prompt already holds the project's instructions. */
+/** The worker's Vibe sessions start in an empty temporary folder. */
 async function openVibe(): Promise<Vibe> {
   const folder = await mkdtemp(join(tmpdir(), "pi-roam-vibe-acp-"));
-  await writeFile(join(folder, "pi-bridge.toml"), AGENT_PROFILE);
-  const cwd = await mkdtemp(join(folder, "work-"));
-  let settings = DEFAULT_SETTINGS;
-  const pool = new VibeSessionPool({ idleReapMs: idleMs(settings) });
-  const args = vibeArgs();
-  const provider = createVibeProvider({
-    pool,
-    getCwd: () => cwd,
-    getSettings: () => ({
-      bridge: true,
-      bridgeOnly: !settings.ownTools,
-      permission:
-        settings.ownTools && settings.autoApprove ? "approve" : "deny",
-    }),
-    agentDir: folder,
-    ...(args === undefined ? {} : { args }),
-  });
-  provider.setEnv({ ...NO_WAIT, VIBE_ACP_BIN: vibeCommand() });
-  return {
-    provider: provider as unknown as Provider,
-    // Applies from each conversation's next request.
-    configure: (next) => {
-      settings = next;
-      pool.setIdleReapMs(idleMs(next));
-      provider.setEnv({ ...NO_WAIT, VIBE_ACP_BIN: vibeCommand(next.command) });
-    },
-    close: async (finishTurns) => {
-      await (finishTurns ? pool.drain() : pool.reset());
-      await rm(folder, { recursive: true, force: true });
-    },
-  };
+  try {
+    await writeFile(join(folder, "pi-bridge.toml"), AGENT_PROFILE);
+    const cwd = await mkdtemp(join(folder, "work-"));
+    let settings = DEFAULT_SETTINGS;
+    const pool = new VibeSessionPool({ idleReapMs: idleMs(settings) });
+    const provider = createVibeProvider({
+      pool,
+      getCwd: () => cwd,
+      getSettings: () => ({
+        bridge: true,
+        bridgeOnly: !settings.ownTools,
+        permission:
+          settings.ownTools && settings.autoApprove ? "approve" : "deny",
+      }),
+      agentDir: folder,
+    });
+    provider.setEnv({
+      ...NO_WAIT,
+      VIBE_ACP_BIN: vibeCommand(settings.command),
+    });
+    return {
+      provider: provider as unknown as Provider,
+      // Applies from each conversation's next request.
+      configure: (next) => {
+        settings = next;
+        pool.setIdleReapMs(idleMs(next));
+        provider.setEnv({
+          ...NO_WAIT,
+          VIBE_ACP_BIN: vibeCommand(next.command),
+        });
+      },
+      close: async (finishTurns) => {
+        await (finishTurns ? pool.drain() : pool.reset());
+        await rm(folder, { recursive: true, force: true });
+      },
+    };
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 const idleMs = ({ idleMinutes }: VibeSettings) => idleMinutes * 60 * 1000;

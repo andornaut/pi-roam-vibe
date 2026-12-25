@@ -1,25 +1,24 @@
 // How the server and the session workers start `vibe-acp`.
-import { constants, existsSync } from "node:fs";
+import { accessSync, constants, lstatSync, statSync } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * The path from Settings, else `VIBE_ACP_BIN`, else Vibe's usual install place, which a service's `PATH` often lacks,
- * else a `PATH` lookup.
- */
-export function vibeCommand(
-  configured = "",
-  env: NodeJS.ProcessEnv = process.env,
-): string {
+/** The path from Settings, else an executable regular file in Vibe's usual install place, else a PATH lookup. */
+export function vibeCommand(configured = ""): string {
   if (configured !== "") {
     return configured;
   }
-  if (env.VIBE_ACP_BIN) {
-    return env.VIBE_ACP_BIN;
-  }
   const installed = join(homedir(), ".local", "bin", "vibe-acp");
-  return existsSync(installed) ? installed : "vibe-acp";
+  if (lstatSync(installed, { throwIfNoEntry: false }) === undefined) {
+    return "vibe-acp";
+  }
+  if (!isProgramSync(installed)) {
+    throw new Error(
+      `andornaut.pi-roam-vibe-acp: ${installed} is not an executable regular file`,
+    );
+  }
+  return installed;
 }
 
 /** Whether `path` is a file this account may run. */
@@ -32,11 +31,12 @@ export async function isProgram(path: string): Promise<boolean> {
   }
 }
 
-/** Extra arguments of the command, as a JSON list. Tests start their fake agent with it. */
-export function vibeArgs(
-  env: NodeJS.ProcessEnv = process.env,
-): string[] | undefined {
-  return env.PI_ROAM_VIBE_ACP_ARGS === undefined
-    ? undefined
-    : (JSON.parse(env.PI_ROAM_VIBE_ACP_ARGS) as string[]);
+/** Whether `path` is a file this account may run, checked synchronously. */
+function isProgramSync(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }

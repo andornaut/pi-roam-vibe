@@ -15,7 +15,7 @@ Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. R
 ## Requirements
 
 - Pi Roam `^1.11.0`
-- Mistral Vibe on the machine that runs Pi Roam, with `vibe-acp`. Tested with version `3.2.7`
+- Mistral Vibe on the machine that runs Pi Roam, with `vibe-acp`.
 - A Vibe sign-in for the account that runs Pi Roam: run `vibe --setup` once
 - Node.js `26.15.1` or later for development
 
@@ -29,37 +29,20 @@ pi-roam plugin install git:github.com/andornaut/pi-roam-vibe-acp
 
 Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.
 
-### Upgrading from `andornaut.vibe`
-
-The plugin identity changed, so existing installations need a one-time store migration to keep their provider IDs and settings. Run these commands from a checkout of this repository, adjusting the Pi's paths if it is not the default one. The backup path must be new; the backup contains Pi data and must be kept private.
-
-```bash
-pi-roam plugin off andornaut.vibe
-pi-roam stop
-node docs/migrate-to-pi-roam-vibe-acp.ts \
-  --backup ~/.local/state/pi/pis/default/pre-pi-roam-vibe-acp.sqlite \
-  ~/.local/share/pi/pis/default/server/store.sqlite
-pi-roam start
-pi-roam plugin install git:github.com/andornaut/pi-roam-vibe-acp --yes
-pi-roam plugin remove git:github.com/andornaut/pi-roam-vibe
-```
-
-Migrate before installing the renamed plugin; installing it first seeds a second provider. The migration requires Node.js 26, makes a consistent backup before writing, and refuses conflicting old and new data or provider things. It preserves provider thing IDs, settings and prompt-cache documents. It does not rewrite transcript or revision history. After starting Pi, confirm that `andornaut.pi-roam-vibe-acp` is loaded and the existing **Mistral Vibe** provider still has its settings.
-
 ## Configuration
 
-Open **Settings** on the **Mistral Vibe** provider, or the same form in [Installation Settings](https://github.com/andornaut/pi-roam-installation-settings). The settings apply to the whole Pi, and only an Admin can change them. A change applies from each conversation's next message.
+Open **Settings** on the **Mistral Vibe** provider, or the same form in [Plugin Settings](https://github.com/andornaut/pi-roam-plugin-settings). The settings apply to the whole Pi, and only an Admin can change them. A change applies from each conversation's next message.
 
-| Setting                         | Default | Meaning                                                                                  |
-| ------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
-| Vibe's own tools                | Off     | Lets Vibe use its own file and shell tools beside Pi Roam's                              |
-| Auto approval                   | Off     | Approves Vibe's requests to use its own tools without asking. When off, they are refused |
-| vibe-acp path                   | Blank   | Full path of the program to start. Blank finds it automatically                          |
-| Close unused sessions (minutes) | 15      | How long an unused Vibe session stays open, from 1 to 1440                               |
+| Setting                               | Default | Meaning                                                                                  |
+| ------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| Vibe's own tools                      | Off     | Lets Vibe use its own file and shell tools beside Pi Roam's                              |
+| Auto approval                         | Off     | Approves Vibe's requests to use its own tools without asking. When off, they are refused |
+| vibe-acp path                         | Blank   | Full path of the program to start. Blank finds it automatically                          |
+| Close unused sessions after (minutes) | 15      | How long an unused Vibe session stays open, from 1 to 1440                               |
 
 Auto approval has no effect while Vibe's own tools are off, because Pi Roam's tools never ask.
 
-With a blank path, the plugin uses `VIBE_ACP_BIN` from the server's environment, then `~/.local/bin/vibe-acp` if it exists, then `vibe-acp` on the server's `PATH`.
+With a blank path, the plugin uses `~/.local/bin/vibe-acp` if it is an executable regular file, then `vibe-acp` on the server's `PATH`. If the fallback exists but is not an executable regular file, the plugin fails with an error naming its full path instead of using `PATH`.
 
 The model list is read when Pi Roam starts and when the path changes. The last list is stored and offered until Vibe answers. After a Vibe upgrade, refresh it in the same form.
 

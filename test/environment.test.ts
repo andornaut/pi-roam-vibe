@@ -1,24 +1,59 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import os, { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
 
-import { vibeArgs, vibeCommand } from "../environment.ts";
+import { vibeCommand } from "../environment.ts";
 
-it("starts the command the environment names", () => {
-  assert.equal(
-    vibeCommand("", { VIBE_ACP_BIN: "/opt/vibe-acp" }),
-    "/opt/vibe-acp",
-  );
-  assert.match(vibeCommand("", {}), /vibe-acp$/);
+const originalHomedir = os.homedir;
+let home: string;
+
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), "vibe-environment-"));
+  os.homedir = () => home;
+  syncBuiltinESMExports();
 });
+
+afterEach(async () => {
+  os.homedir = originalHomedir;
+  syncBuiltinESMExports();
+  await rm(home, { recursive: true, force: true });
+});
+
+function fallback(): string {
+  return join(home, ".local", "bin", "vibe-acp");
+}
+
+async function writeFallback(mode: number): Promise<string> {
+  const path = fallback();
+  await mkdir(join(home, ".local", "bin"), { recursive: true });
+  await writeFile(path, "", { mode });
+  return path;
+}
 
 it("prefers the path from Settings", () => {
-  assert.equal(
-    vibeCommand("/srv/vibe-acp", { VIBE_ACP_BIN: "/opt/vibe-acp" }),
-    "/srv/vibe-acp",
-  );
+  assert.equal(vibeCommand("/srv/vibe-acp"), "/srv/vibe-acp");
 });
 
-it("reads extra arguments only when they are set", () => {
-  assert.equal(vibeArgs({}), undefined);
-  assert.deepEqual(vibeArgs({ PI_ROAM_VIBE_ACP_ARGS: '["a"]' }), ["a"]);
+it("uses PATH when the fallback is absent", () => {
+  assert.equal(vibeCommand(""), "vibe-acp");
+});
+
+it("uses an executable fallback when Settings is blank", async () => {
+  const path = await writeFallback(0o755);
+  assert.equal(vibeCommand(""), path);
+});
+
+it("rejects a fallback that is not an executable regular file", async () => {
+  const path = await writeFallback(0o644);
+  const message = `andornaut.pi-roam-vibe-acp: ${path} is not an executable regular file`;
+  assert.throws(() => vibeCommand(""), { message });
+  await rm(path);
+  await mkdir(path);
+  assert.throws(() => vibeCommand(""), { message });
+  await rm(path, { recursive: true });
+  await symlink(join(home, "missing"), path);
+  assert.throws(() => vibeCommand(""), { message });
 });

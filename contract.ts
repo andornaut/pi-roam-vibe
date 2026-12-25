@@ -22,7 +22,7 @@ export const VIBE_PROVIDER = "vibe" as ProviderTypeId;
 
 /** A full path of `vibe-acp`, or empty to look for it. */
 const Command = str({ max: 4096 });
-/** How many minutes an unused Vibe session stays open. */
+/** Maximum configurable idle minutes for an unused Vibe session. */
 export const MAX_IDLE_MINUTES = 24 * 60;
 const IdleMinutes = int({ min: 1, max: MAX_IDLE_MINUTES });
 
@@ -32,7 +32,7 @@ export const VibeSettings = obj({
   idleMinutes: IdleMinutes,
   /** Vibe may use its own file and shell tools beside Pi Roam's. */
   ownTools: bool(),
-  /** Vibe's requests to use its own tools are approved without asking; otherwise they are refused. */
+  /** Approves Vibe's own-tool requests without asking only when `ownTools` is also on; otherwise refuses them. */
   autoApprove: bool(),
 });
 export type VibeSettings = Static<typeof VibeSettings>;

@@ -120,8 +120,10 @@ _stock_container() {
         if [[ ${mode} == source ]]; then mounts+=(--mount "type=bind,source=${stock_source},target=/source,readonly"); fi
     fi
     if [[ -n ${STOCK_OUTPUT_DIR:-} ]]; then
-        mkdir -p -- "${STOCK_OUTPUT_DIR}"
-        chmod 1777 -- "${STOCK_OUTPUT_DIR}"
+        if [[ ! -d ${STOCK_OUTPUT_DIR} ]]; then
+            mkdir -p -- "${STOCK_OUTPUT_DIR}"
+            chmod 1777 -- "${STOCK_OUTPUT_DIR}"
+        fi
         mounts+=(--mount "type=bind,source=${STOCK_OUTPUT_DIR},target=/outputs")
     fi
     stock_remove_container
@@ -150,6 +152,7 @@ _stock_container() {
 stock_copy_source() {
     [[ ! -d ${stock_source} ]] || return 0
     local path source target parent component
+    local -a components
     mkdir "${stock_source}"
     collect_source "${checkout}" '' > "${scratch}/source.list" || return
     while IFS= read -r -d '' path; do

@@ -37,7 +37,6 @@ export const SETTINGS_READ = [
 
 type Edit = Access<typeof VibeModels.contract, "edit"> | undefined;
 
-/** The provider's status line. */
 export function VibeModelsStatus({
   held,
 }: ThingSettingsProps<typeof VibeModels, typeof STATUS_READ>) {
@@ -47,7 +46,6 @@ export function VibeModelsStatus({
   );
 }
 
-/** The settings, the models, their last refresh and any catalog error. */
 export function VibeModelsSettings({
   held,
   readOnly,
@@ -85,7 +83,6 @@ export function VibeModelsSettings({
   );
 }
 
-/** The four settings, editable with Edit and read-only without. */
 export function VibeOptions({
   commandPath,
   edit,
@@ -159,7 +156,6 @@ export function VibeOptions({
   );
 }
 
-/** One typed setting with its own Save. */
 function VibeField({
   change,
   edit,
@@ -198,6 +194,7 @@ function VibeField({
       edit.configure(change(typed), ctx),
     );
     if (result.kind === "done") {
+      // Preserve a newer draft entered while the save was pending.
       setDraft((current) => (current === draft ? undefined : current));
     }
   };

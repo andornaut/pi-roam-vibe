@@ -1,4 +1,4 @@
-// A real Pi Roam session on a Vibe model, with a scripted `vibe-acp`: its tool call runs in Pi Roam.
+// Integration tests with a real Pi Roam server, Vibe models, and a scripted `vibe-acp` wrapper.
 import assert from "node:assert/strict";
 import {
   cp,
@@ -67,16 +67,18 @@ syncBuiltinESMExports();
 let t: TestServer;
 let owner: PagePerson;
 let scratch: string;
+let wrapper: string;
 let deadline: number;
 
 beforeEach(async () => {
   deadline = Date.now() + 40_000;
   scratch = await mkdtemp(join(tmpdir(), "vibe-test-"));
-  process.env.VIBE_ACP_BIN = process.execPath;
-  behave("mcp-tool");
+  wrapper = join(scratch, "vibe-acp");
+  await behave("mcp-tool");
   process.env.VIBE_HOME = join(scratch, "home");
   t = await testServer({ plugins: [await staged()] }, context);
   owner = await machineOwner(t, context);
+  await configure({ command: wrapper });
 });
 
 afterEach(async () => {
@@ -85,8 +87,32 @@ afterEach(async () => {
 });
 
 /** Chooses what the scripted agent does; processes started later follow it. */
-function behave(behavior: string, ...more: readonly string[]): void {
-  process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify([
+async function behave(
+  behavior: string,
+  ...more: readonly string[]
+): Promise<void> {
+  await writeWrapper(wrapper, behavior, ...more);
+}
+
+/** Writes an executable wrapper around the scripted agent. */
+async function writeWrapper(
+  executable: string,
+  behavior: string,
+  ...more: readonly string[]
+): Promise<void> {
+  await writeWrapperWithNodeOptions(executable, [], behavior, ...more);
+}
+
+/** Writes a wrapper with Node options before the scripted agent. */
+async function writeWrapperWithNodeOptions(
+  executable: string,
+  nodeOptions: readonly string[],
+  behavior: string,
+  ...more: readonly string[]
+): Promise<void> {
+  const args = [
+    process.execPath,
+    ...nodeOptions,
     FAKE,
     "--behavior",
     behavior,
@@ -95,10 +121,19 @@ function behave(behavior: string, ...more: readonly string[]): void {
     "--report",
     join(scratch, "report-{pid}.json"),
     ...more,
-  ]);
+  ];
+  await writeFile(
+    executable,
+    `#!/bin/sh\nexec ${args.map(shellQuote).join(" ")} "$@"\n`,
+    { mode: 0o755 },
+  );
 }
 
-/** A copy of the plugin with only the packages that Pi Roam installs for it: no development or peer ones. */
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** A copy of the plugin with production packages only, excluding development and peer dependencies. */
 async function staged(): Promise<string> {
   const to = join(scratch, "plugin");
   await cp(ROOT, to, {
@@ -108,6 +143,19 @@ async function staged(): Promise<string> {
         path.slice(ROOT.length),
       ),
   });
+  // Startup refreshes the catalog before the owner can save the command.
+  const contract = join(to, "contract.ts");
+  const source = await readFile(contract, "utf8");
+  const anchor = 'command: "",';
+  assert.equal(
+    source.split(anchor).length - 1,
+    1,
+    "expected one blank command default",
+  );
+  await writeFile(
+    contract,
+    source.replace(anchor, `command: ${JSON.stringify(wrapper)},`),
+  );
   const lock = JSON.parse(
     await readFile(join(ROOT, "package-lock.json"), "utf8"),
   ) as { packages: Record<string, { dev?: boolean; peer?: boolean }> };
@@ -123,7 +171,7 @@ async function staged(): Promise<string> {
   return to;
 }
 
-/** Asks `read` every quarter second until it answers something. */
+/** Polls `read` every 250 ms for a defined result, throwing after the deadline. */
 async function poll<T>(
   read: () => Promise<T | undefined>,
   what: string,
@@ -139,7 +187,9 @@ async function poll<T>(
   return poll(read, what);
 }
 
-async function start(): Promise<SessionId> {
+async function start(
+  expectedModels: readonly string[] = ["fake-one", "fake-two"],
+): Promise<SessionId> {
   return t.host.root(async (ctx) => {
     const things = await ctx.get(Things, {});
     const pi = await things.pi({}, ctx);
@@ -150,12 +200,18 @@ async function start(): Promise<SessionId> {
     await until(models.complete, Boolean, within("the models", ctx));
     const row = await poll(
       async () =>
-        (await models.list({}, ctx)).find((each) => each.models.length > 0),
-      "the Vibe models",
+        (await models.list({}, ctx)).find((each) => {
+          const ids = each.models.map(({ model }) => model);
+          return (
+            ids.length === expectedModels.length &&
+            ids.every((id, index) => id === expectedModels[index])
+          );
+        }),
+      `the Vibe models ${expectedModels.join(", ")}`,
     );
     assert.deepEqual(
       row.models.map(({ model }) => model),
-      ["fake-one", "fake-two"],
+      expectedModels,
     );
     const { workspace } = await makeWorkspace(
       things,
@@ -185,7 +241,7 @@ function textOf(entry: EntryRecord | undefined): string {
     : "";
 }
 
-/** Sends `text` and answers the entries it led to, up to the final reply. */
+/** Sends `text` and returns the resulting entries through the final assistant reply. */
 async function say(session: SessionId, text: string): Promise<EntryRecord[]> {
   return (await t.client(owner, context)).root(async (ctx) => {
     const things = await ctx.get(ThingsList, {
@@ -273,7 +329,7 @@ it("runs the model's tool calls in Pi Roam and keeps one Vibe session across tur
 });
 
 it("finishes a running turn when the plugin is replaced", async () => {
-  behave("normal", "--turn-delay", "6000");
+  await behave("normal", "--turn-delay", "6000");
   const session = await start();
   const listed = (await started()).length;
   const reply = say(session, "first");
@@ -322,23 +378,34 @@ async function offered(): Promise<string[]> {
 
 it("offers the last list at once after a restart and a replacement, while Vibe does not answer", async () => {
   await start();
-  process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify(["-e", "process.exit(1)"]);
+  await writeWrapperWithNodeOptions(
+    wrapper,
+    ["-e", "process.exit(1)"],
+    "mcp-tool",
+  );
   // eslint-disable-next-line require-atomic-updates -- Cases run one at a time.
   t = await t.restart(context);
   assert.deepEqual(await offered(), ["fake-one", "fake-two"]);
   const file = join(scratch, "plugin", "models.ts");
   const source = await readFile(file, "utf8");
-  await writeFile(file, source.replace("listed no models", "listed nothing"));
+  const anchor = "listed no models";
+  assert.equal(
+    source.split(anchor).length - 1,
+    1,
+    "expected one listed no models anchor",
+  );
+  await writeFile(file, source.replace(anchor, "listed nothing"));
   await t.apply(context);
   assert.deepEqual(await offered(), ["fake-one", "fake-two"]);
 });
 
 type Report = {
+  readonly behavior: string;
   readonly permissionOutcomes: readonly string[];
   readonly env: { readonly VIBE_DEFAULT_AGENT: string | null };
 };
 
-/** What the agent processes that were prompted reported when they ended. */
+/** Reports from agent processes that received at least one prompt. */
 async function reports(): Promise<Report[]> {
   const names = (await readdir(scratch)).filter((name) =>
     /^report-\d+\.json$/.test(name),
@@ -420,7 +487,7 @@ const CASES = [
 
 for (const { agent, change, name, outcome } of CASES) {
   it(name, async () => {
-    behave("normal");
+    await behave("normal");
     await configure(change);
     await say(await start(), "first");
     await t.close(context);
@@ -445,14 +512,12 @@ for (const ownTools of [false, true]) {
         JSON.stringify(${JSON.stringify(names)}.map((name) => process.env[name] ?? null)));`,
     );
     await configure({ ownTools });
+    await poll(async () => {
+      const models = await offered();
+      return models.join(",") === "fake-one,fake-two" ? true : undefined;
+    }, "the initial models");
+    await writeWrapperWithNodeOptions(wrapper, ["--require", hook], "normal");
     const session = await start();
-    process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify([
-      "--require",
-      hook,
-      FAKE,
-      "--behavior",
-      "normal",
-    ]);
     await say(session, "first");
     assert.deepEqual(JSON.parse(await readFile(seen, "utf8")), [
       "false",
@@ -461,8 +526,23 @@ for (const ownTools of [false, true]) {
   });
 }
 
+it("refreshes the catalog and uses a changed command for later sessions", async () => {
+  const secondWrapper = join(scratch, "vibe-acp-second");
+  await writeWrapper(secondWrapper, "normal", "--model-id", "second-model");
+  assert.equal(
+    (await configure({ command: secondWrapper })).command,
+    secondWrapper,
+  );
+  const session = await start(["second-model"]);
+  await say(session, "second");
+  await t.close(context);
+  await gone(await started());
+  const behaviors = (await reports()).map(({ behavior }) => behavior);
+  assert.deepEqual(behaviors, ["normal"]);
+});
+
 it("applies a change to a session that is already open, and keeps it over a restart", async () => {
-  behave("normal");
+  await behave("normal");
   const session = await start();
   await say(session, "first");
   await configure({ ownTools: true, autoApprove: true });
@@ -470,7 +550,7 @@ it("applies a change to a session that is already open, and keeps it over a rest
   // eslint-disable-next-line require-atomic-updates -- Cases run one at a time.
   t = await t.restart(context);
   assert.deepEqual(await configure({ idleMinutes: 5 }), {
-    command: "",
+    command: wrapper,
     idleMinutes: 5,
     ownTools: true,
     autoApprove: true,
@@ -483,10 +563,7 @@ it("refuses a path that is not a program and settings out of range", async () =>
   await assert.rejects(configure({ command: "vibe-acp" }), /full path/);
   await assert.rejects(configure({ command: scratch }), /not a program/);
   await assert.rejects(configure({ idleMinutes: 0 }));
-  assert.equal(
-    (await configure({ command: process.execPath })).command,
-    process.execPath,
-  );
+  assert.equal((await configure({ command: wrapper })).command, wrapper);
 });
 
 it("does not let an Editor change the settings", async () => {
