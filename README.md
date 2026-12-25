@@ -94,6 +94,15 @@ pi-roam plugin install .
 
 The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to an exact version in `package.json`.
 
+### Releasing
+
+Set the new version in `package.json`, `package-lock.json` and `plugin.json`, commit it to `main` and wait for its checks. Then push a tag named after the version, which publishes to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers):
+
+```bash
+git tag -a v1.2.3 -m v1.2.3
+git push origin v1.2.3
+```
+
 ## License
 
 [MIT](./LICENSE)
