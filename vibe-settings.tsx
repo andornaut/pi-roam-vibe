@@ -1,11 +1,15 @@
 // The provider's status and Settings face: Vibe's tools, its program, idle time, and the model list.
-import { Button, Stack, Text } from "@earendil-works/elanor-react";
+import {
+  Field,
+  Fieldset,
+  Input,
+  Stack,
+  Text,
+} from "@earendil-works/elanor-react";
 import {
   type Access,
   ErrorLine,
-  InputRow,
   RowList,
-  RowNote,
   SwitchRow,
   type ThingSettingsProps,
   useAction,
@@ -48,17 +52,19 @@ export function VibeModelsStatus({
 
 export function VibeModelsSettings({
   held,
+  kept,
   readOnly,
 }: ThingSettingsProps<typeof VibeModels, typeof SETTINGS_READ>) {
   const { commandPath, info, models, modelsRefreshedAt, settings } = held.data;
-  const manage = readOnly ? undefined : held.can.manage;
+  const unavailable = readOnly || kept !== null;
+  const manage = unavailable ? undefined : held.can.manage;
   const refresh = manage?.refreshModels;
   const refreshing = useAction(manage);
   return (
     <Stack align="stretch" gap="small">
       <VibeOptions
         commandPath={commandPath}
-        edit={readOnly ? undefined : held.can.edit}
+        edit={unavailable ? undefined : held.can.edit}
         settings={settings}
       />
       <RowList>
@@ -125,33 +131,38 @@ export function VibeOptions({
         />
       </RowList>
       <ErrorLine text={action.error} />
-      <VibeField
-        change={(command) => ({ command })}
-        edit={edit}
-        field="command"
-        hint={t("commandHint")}
-        invalid={(typed) =>
-          typed === "" || typed.startsWith("/")
-            ? undefined
-            : t("commandInvalid")
-        }
-        label={t("command")}
-        placeholder={commandPath}
-        value={settings.command}
-      />
-      <VibeField
-        change={(typed) => ({ idleMinutes: Number(typed) })}
-        edit={edit}
-        field="idle-minutes"
-        hint={t("idleMinutesHint")}
-        invalid={(typed) =>
-          /^[1-9]\d*$/.test(typed) && Number(typed) <= MAX_IDLE_MINUTES
-            ? undefined
-            : t("idleMinutesInvalid")
-        }
-        label={t("idleMinutes")}
-        value={String(settings.idleMinutes)}
-      />
+      <Fieldset.Root>
+        <Fieldset.Legend>{t("sessionFields")}</Fieldset.Legend>
+        <Stack align="stretch" gap="small">
+          <VibeField
+            change={(command) => ({ command })}
+            edit={edit}
+            field="command"
+            hint={t("commandHint")}
+            invalid={(typed) =>
+              typed === "" || typed.startsWith("/")
+                ? undefined
+                : t("commandInvalid")
+            }
+            label={t("command")}
+            placeholder={commandPath}
+            value={settings.command}
+          />
+          <VibeField
+            change={(typed) => ({ idleMinutes: Number(typed) })}
+            edit={edit}
+            field="idle-minutes"
+            hint={t("idleMinutesHint")}
+            invalid={(typed) =>
+              /^[1-9]\d*$/.test(typed) && Number(typed) <= MAX_IDLE_MINUTES
+                ? undefined
+                : t("idleMinutesInvalid")
+            }
+            label={t("idleMinutes")}
+            value={String(settings.idleMinutes)}
+          />
+        </Stack>
+      </Fieldset.Root>
     </Stack>
   );
 }
@@ -175,7 +186,6 @@ function VibeField({
   readonly invalid: (typed: string) => string | undefined;
   readonly placeholder?: string;
 }) {
-  const { t } = useMessages(messages);
   const action = useAction(edit);
   const [draft, setDraft] = useState<string>();
   const typed = (draft ?? value).trim();
@@ -210,30 +220,18 @@ function VibeField({
     );
   }
   return (
-    <Stack align="stretch" gap="small">
-      <RowList>
-        <InputRow
-          data={{ [`data-vibe-${field}`]: value }}
-          end={
-            <Button
-              aria-label={`${t("save")}: ${label}`}
-              disabled={!dirty || problem !== undefined}
-              hierarchy="secondary"
-              onClick={() => void save()}
-              pending={action.pending}
-            >
-              {t("save")}
-            </Button>
-          }
-          label={label}
-          onChange={setDraft}
-          onSubmit={() => void save()}
-          placeholder={placeholder}
-          value={draft ?? value}
-        />
-      </RowList>
-      <RowNote>{hint}</RowNote>
+    <Field.Root invalid={problem !== undefined}>
+      <Field.Label>{label}</Field.Label>
+      <Input
+        autoComplete="off"
+        onBlur={() => void save()}
+        onValueChange={setDraft}
+        placeholder={placeholder}
+        value={draft ?? value}
+        {...{ [`data-vibe-${field}`]: value }}
+      />
+      <Field.Description>{hint}</Field.Description>
       <ErrorLine text={problem ?? action.error} />
-    </Stack>
+    </Field.Root>
   );
 }

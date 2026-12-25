@@ -138,6 +138,28 @@ it("is discovered, and an Admin's change goes through the provider", async () =>
   assert.deepEqual(on.errors, []);
 });
 
+it("offers a kept provider no edit or manage control", async () => {
+  const { on } = await opened("admin", ["read", "manage", "edit"]);
+  on.behavior.setKept(provider, {
+    keeper: vibePlugin.name,
+    layer: "pi",
+    file: "vibe.json",
+  });
+  await waitFor(() => {
+    assert.equal(on.screen.queryAllByRole("textbox").length, 0);
+    assert.equal(on.screen.queryAllByRole("button").length, 0);
+    assert.deepEqual(
+      on.screen
+        .queryAllByRole("switch")
+        .filter(
+          (control) => !control.matches(":disabled, [aria-disabled=true]"),
+        ),
+      [],
+    );
+  });
+  assert.deepEqual(on.errors, []);
+});
+
 const READERS = [
   {
     name: "offers a Viewer no control",

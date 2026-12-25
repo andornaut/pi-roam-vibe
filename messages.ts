@@ -26,6 +26,6 @@ export const messages = vibePlugin.messages({
     idleMinutesHint:
       "The next message then opens a new Vibe session with the whole conversation.",
     idleMinutesInvalid: "Enter a whole number from 1 to 1440.",
-    save: "Save",
+    sessionFields: "Session",
   },
 });
