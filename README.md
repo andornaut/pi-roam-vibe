@@ -82,7 +82,7 @@ Everyone who may use the provider uses the Vibe account of the machine's Pi Roam
 ## Limitations
 
 - Vibe's own tools run on the Pi Roam machine and start in an empty temporary folder, not in the project folder or on another machine that the session works on.
-- Images are not sent to the model.
+- Images are sent only when Vibe and the selected model explicitly support them; other images remain text placeholders.
 - A turn starts a few seconds later when it opens a new Vibe session.
 - Token counts show the size of the conversation, not what Vibe charges.
 - Vibe adds its own instructions to those of Pi Roam.
