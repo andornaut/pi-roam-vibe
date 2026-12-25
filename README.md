@@ -46,7 +46,7 @@ Auto approval has no effect while Vibe's own tools are off, because Pi Roam's to
 
 With a blank path, the plugin uses `~/.local/bin/vibe-acp` if it is an executable regular file, then `vibe-acp` on the server's `PATH`. If the fallback exists but is not an executable regular file, the plugin fails with an error naming its full path instead of using `PATH`.
 
-The model list is read when Pi Roam starts and when the path changes. The last list is stored and offered until Vibe answers. After a Vibe upgrade, refresh it in the same form.
+The model list is read when Pi Roam starts and when the path changes. The last list is stored and offered until Vibe answers.
 
 ## Usage
 
