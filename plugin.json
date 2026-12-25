@@ -1,6 +1,6 @@
 {
   "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "andornaut.pi-roam-vibe-acp",
+  "name": "andornaut.vibe-acp",
   "version": "0.1.0",
   "title": "Mistral Vibe",
   "description": "Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, with Pi Roam's own tools and approvals.",

@@ -4,6 +4,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createVibeProvider } from "@andornaut/pi-vibe-acp/provider";
+import { VibeSessionPool } from "@andornaut/pi-vibe-acp/session";
 import {
   BACKGROUND_CONTEXT,
   contribute,
@@ -18,8 +20,6 @@ import {
   thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { createVibeProvider } from "@juanbenjumea/pi-vibe-acp/provider";
-import { VibeSessionPool } from "@juanbenjumea/pi-vibe-acp/session";
 
 import { DEFAULT_SETTINGS, VibeModels, type VibeSettings } from "./contract.ts";
 import { vibeCommand } from "./environment.ts";
@@ -59,7 +59,7 @@ export default defineFacet((host) => {
       // because the new version starts only once this one is closed.
       opened.close(true).catch((error: unknown) => {
         reportError(
-          "andornaut.pi-roam-vibe-acp: replaced Vibe sessions were not closed",
+          "andornaut.vibe-acp: replaced Vibe sessions were not closed",
           error,
           BACKGROUND_CONTEXT,
         );

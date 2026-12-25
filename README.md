@@ -24,7 +24,7 @@ Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, w
 With Pi Roam running, install the plugin. The command asks for confirmation; noninteractive use requires `--yes`:
 
 ```bash
-pi-roam plugin install git:github.com/andornaut/pi-roam-vibe-acp
+pi-roam plugin install npm:@andornaut/pi-roam-vibe-acp
 ```
 
 Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.
@@ -92,7 +92,7 @@ npm install --ignore-scripts
 pi-roam plugin install .
 ```
 
-The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to a commit in `package.json`.
+The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to an exact version in `package.json`.
 
 ## License
 

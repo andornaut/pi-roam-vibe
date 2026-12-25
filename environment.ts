@@ -15,7 +15,7 @@ export function vibeCommand(configured = ""): string {
   }
   if (!isProgramSync(installed)) {
     throw new Error(
-      `andornaut.pi-roam-vibe-acp: ${installed} is not an executable regular file`,
+      `andornaut.vibe-acp: ${installed} is not an executable regular file`,
     );
   }
   return installed;

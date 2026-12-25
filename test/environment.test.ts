@@ -48,7 +48,7 @@ it("uses an executable fallback when Settings is blank", async () => {
 
 it("rejects a fallback that is not an executable regular file", async () => {
   const path = await writeFallback(0o644);
-  const message = `andornaut.pi-roam-vibe-acp: ${path} is not an executable regular file`;
+  const message = `andornaut.vibe-acp: ${path} is not an executable regular file`;
   assert.throws(() => vibeCommand(""), { message });
   await rm(path);
   await mkdir(path);

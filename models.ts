@@ -2,6 +2,7 @@
 import { tmpdir } from "node:os";
 import { isAbsolute } from "node:path";
 
+import { discoverVibeModels } from "@andornaut/pi-vibe-acp/models";
 import {
   BACKGROUND_CONTEXT,
   type Context,
@@ -39,7 +40,6 @@ import {
   setPromptCache,
   usableModels,
 } from "@earendil-works/pi-roam/v1/server/providers";
-import { discoverVibeModels } from "@juanbenjumea/pi-vibe-acp/models";
 
 import {
   DEFAULT_SETTINGS,
@@ -161,7 +161,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
             schedule.dueIn(CATALOG_RETRY_MS);
           }
           reportError(
-            "andornaut.pi-roam-vibe-acp: the model catalog was not refreshed",
+            "andornaut.vibe-acp: the model catalog was not refreshed",
             error,
             context,
           );
@@ -256,7 +256,7 @@ function serveVibeProvider(host: FacetHost<PiRoamPrincipal>): void {
         signInAgain: async () => {
           throw invalid(
             "args",
-            "andornaut.pi-roam-vibe-acp: sign in with `vibe --setup`",
+            "andornaut.vibe-acp: sign in with `vibe --setup`",
           );
         },
         modelsRefreshedAt: self.derive([offered.refreshedAt], ([at]) => at),
@@ -283,22 +283,14 @@ async function checkCommand(command: string): Promise<void> {
     return;
   }
   if (!isAbsolute(command)) {
-    throw invalid(
-      "args",
-      "andornaut.pi-roam-vibe-acp: the path is not a full path",
-      {
-        message: messages.message("commandInvalid"),
-      },
-    );
+    throw invalid("args", "andornaut.vibe-acp: the path is not a full path", {
+      message: messages.message("commandInvalid"),
+    });
   }
   if (!(await isProgram(command))) {
-    throw invalid(
-      "args",
-      "andornaut.pi-roam-vibe-acp: the path is not a program",
-      {
-        message: messages.message("commandMissing"),
-      },
-    );
+    throw invalid("args", "andornaut.vibe-acp: the path is not a program", {
+      message: messages.message("commandMissing"),
+    });
   }
 }
 
@@ -334,7 +326,7 @@ async function refresh(
     });
     const models = usableModels(found, "Mistral Vibe's list");
     if (models.length === 0) {
-      throw new Error("andornaut.pi-roam-vibe-acp: vibe-acp listed no models");
+      throw new Error("andornaut.vibe-acp: vibe-acp listed no models");
     }
     const entry: AccountCatalog = {
       models: models.map(modelDefinition),
