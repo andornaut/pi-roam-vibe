@@ -5,13 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  BACKGROUND_CONTEXT,
   contribute,
   defineFacet,
   type Provider,
+  reportError,
   withTicks,
 } from "@earendil-works/pi-roam/v1";
 import {
   againWhen,
+  SessionHarness,
   thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
@@ -31,12 +34,28 @@ enabled_tools = ["pi_*", "mcp_pi.*"]
 type Vibe = {
   readonly provider: Provider;
   configure(settings: VibeSettings): void;
-  close(): Promise<void>;
+  /** Ends every Vibe session, each running turn too unless `finishTurns`. */
+  close(finishTurns: boolean): Promise<void>;
 };
 
 export default defineFacet((host) => {
   contribute(host, vibePlugin.id("sessions"), (part) => {
-    const vibe = part.open(openVibe, (opened) => opened.close());
+    const harness = part.registry(SessionHarness);
+    const vibe = part.open(openVibe, async (opened) => {
+      if (harness.value?.closing !== false) {
+        await opened.close(false);
+        return;
+      }
+      // The plugin is being replaced while the session goes on: a running turn finishes on this version. Not awaited,
+      // because the new version starts only once this one is closed.
+      opened.close(true).catch((error: unknown) => {
+        reportError(
+          "andornaut.pi-roam-vibe-acp: replaced Vibe sessions were not closed",
+          error,
+          BACKGROUND_CONTEXT,
+        );
+      });
+    });
     part.contribute(ModelProviderCode, [
       { kind: VibeModels.name, load: async () => vibe.value.provider },
     ]);
@@ -80,8 +99,8 @@ async function openVibe(): Promise<Vibe> {
       pool.setIdleReapMs(idleMs(next));
       provider.setEnv({ VIBE_ACP_BIN: vibeCommand(next.command) });
     },
-    close: async () => {
-      await pool.reset();
+    close: async (finishTurns) => {
+      await (finishTurns ? pool.drain() : pool.reset());
       await rm(folder, { recursive: true, force: true });
     },
   };

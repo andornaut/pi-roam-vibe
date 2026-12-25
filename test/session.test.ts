@@ -1,6 +1,13 @@
 // A real Pi Roam session on a Vibe model, with a scripted `vibe-acp`: its tool call runs in Pi Roam.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import os, { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,7 +85,7 @@ afterEach(async () => {
 });
 
 /** Chooses what the scripted agent does; processes started later follow it. */
-function behave(behavior: string): void {
+function behave(behavior: string, ...more: readonly string[]): void {
   process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify([
     FAKE,
     "--behavior",
@@ -87,6 +94,7 @@ function behave(behavior: string): void {
     join(scratch, "spawns"),
     "--report",
     join(scratch, "report-{pid}.json"),
+    ...more,
   ]);
 }
 
@@ -262,6 +270,29 @@ it("runs the model's tool calls in Pi Roam and keeps one Vibe session across tur
   assert.equal(alive(conversation[0]!), true);
   await t.close(context);
   await gone(await started());
+});
+
+it("finishes a running turn when the plugin is replaced", async () => {
+  behave("normal", "--turn-delay", "6000");
+  const session = await start();
+  const listed = (await started()).length;
+  const reply = say(session, "first");
+  await poll(
+    async () => ((await started()).length > listed ? true : undefined),
+    "the conversation's agent",
+  );
+  await delay(1500);
+  // Only a change of the built code replaces the running version: a comment does not.
+  const file = join(scratch, "plugin", "worker.ts");
+  const source = await readFile(file, "utf8");
+  await writeFile(file, source.replace("Pi Bridge", "Pi Bridge 2"));
+  await t.apply(context);
+  const message = (await reply).at(-1)?.model?.[0];
+  assert.equal(
+    message?.role === "assistant" ? message.stopReason : undefined,
+    "stop",
+  );
+  await gone((await started()).slice(listed));
 });
 
 it("continues a conversation after Pi Roam restarts", async () => {
