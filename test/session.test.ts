@@ -434,6 +434,33 @@ for (const { agent, change, name, outcome } of CASES) {
   });
 }
 
+for (const ownTools of [false, true]) {
+  it(`turns off what lets Vibe wait for input, with its own tools ${ownTools ? "on" : "off"}`, async () => {
+    const names = ["VIBE_ENABLE_SUBAGENTS", "VIBE_ENABLE_BACKGROUND_PROCESSES"];
+    const seen = join(scratch, "environment.json");
+    const hook = join(scratch, "environment.cjs");
+    await writeFile(
+      hook,
+      `require("node:fs").writeFileSync(${JSON.stringify(seen)},
+        JSON.stringify(${JSON.stringify(names)}.map((name) => process.env[name] ?? null)));`,
+    );
+    await configure({ ownTools });
+    const session = await start();
+    process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify([
+      "--require",
+      hook,
+      FAKE,
+      "--behavior",
+      "normal",
+    ]);
+    await say(session, "first");
+    assert.deepEqual(JSON.parse(await readFile(seen, "utf8")), [
+      "false",
+      "false",
+    ]);
+  });
+}
+
 it("applies a change to a session that is already open, and keeps it over a restart", async () => {
   behave("normal");
   const session = await start();

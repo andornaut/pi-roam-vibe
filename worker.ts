@@ -31,6 +31,15 @@ description = "Pi Roam's tools only"
 enabled_tools = ["pi_*", "mcp_pi.*"]
 `;
 
+/**
+ * Vibe's subagents and background processes stay off, also beside its own tools. With either, Vibe has a `wait` tool
+ * that ends on new input, and Pi Roam delivers input only once the turn ends: each would wait for the other.
+ */
+const NO_WAIT = {
+  VIBE_ENABLE_SUBAGENTS: "false",
+  VIBE_ENABLE_BACKGROUND_PROCESSES: "false",
+};
+
 type Vibe = {
   readonly provider: Provider;
   configure(settings: VibeSettings): void;
@@ -90,14 +99,14 @@ async function openVibe(): Promise<Vibe> {
     agentDir: folder,
     ...(args === undefined ? {} : { args }),
   });
-  provider.setEnv({ VIBE_ACP_BIN: vibeCommand() });
+  provider.setEnv({ ...NO_WAIT, VIBE_ACP_BIN: vibeCommand() });
   return {
     provider: provider as unknown as Provider,
     // Applies from each conversation's next request.
     configure: (next) => {
       settings = next;
       pool.setIdleReapMs(idleMs(next));
-      provider.setEnv({ VIBE_ACP_BIN: vibeCommand(next.command) });
+      provider.setEnv({ ...NO_WAIT, VIBE_ACP_BIN: vibeCommand(next.command) });
     },
     close: async (finishTurns) => {
       await (finishTurns ? pool.drain() : pool.reset());
