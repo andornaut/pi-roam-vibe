@@ -1,9 +1,9 @@
-# pi-roam-vibe-acp
+# Mistral Vibe
 
 [![Test](https://github.com/andornaut/pi-roam-vibe-acp/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/andornaut/pi-roam-vibe-acp/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/license/MIT)
 
-Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. Requests go through Vibe's own `vibe-acp` program over the [Agent Client Protocol](https://agentclientprotocol.com/), signed in as you are in Vibe.
+Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, with Pi Roam's own tools and approvals. Requests go through [Vibe](https://docs.mistral.ai/vibe/code/cli)'s own `vibe-acp` program over the [Agent Client Protocol](https://agentclientprotocol.com/), signed in as you are in Vibe.
 
 ## Features
 
@@ -21,13 +21,15 @@ Use [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli)'s models in Pi Roam. R
 
 ## Installation
 
-With Pi Roam running, install the plugin from this repository. The command asks for confirmation; noninteractive use requires `--yes`:
+With Pi Roam running, install the plugin. The command asks for confirmation; noninteractive use requires `--yes`:
 
 ```bash
 pi-roam plugin install git:github.com/andornaut/pi-roam-vibe-acp
 ```
 
 Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.
+
+This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 
 ## Configuration
 
@@ -74,13 +76,20 @@ Everyone who may use the provider uses the Vibe account of the machine's Pi Roam
 
 ## Developing
 
-Requires Node.js `26.15.1` or later, Make, Bash, Git, GNU coreutils/findutils and Docker. CI uses Docker `29.10.2`. Container checks follow the [container check contract](./docs/container-checks.md).
+Requires Node.js `26.15.1` or later, GNU Make, Bash, Git, GNU coreutils/findutils, POSIX awk and Docker. CI uses Docker `29.10.2`. Container checks follow the [container check contract](./docs/container-checks.md).
 
 ```bash
 make check  # Static checks, all tests, markdownlint, ShellCheck and package dry run
 make lint   # Static checks, markdownlint and ShellCheck
 make test   # Unit and browser tests
 make build  # Package dry run
+```
+
+To install from a local checkout:
+
+```bash
+npm install --ignore-scripts
+pi-roam plugin install .
 ```
 
 For host-side checks without containers:

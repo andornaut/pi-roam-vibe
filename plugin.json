@@ -3,6 +3,6 @@
   "name": "andornaut.pi-roam-vibe-acp",
   "version": "0.1.0",
   "title": "Mistral Vibe",
-  "description": "Mistral Vibe's models in Pi Roam over the Agent Client Protocol, with Pi Roam's own tools and approvals.",
+  "description": "Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, with Pi Roam's own tools and approvals.",
   "requires": ["pi.providers"]
 }

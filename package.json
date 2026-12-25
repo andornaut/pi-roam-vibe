@@ -1,8 +1,9 @@
 {
   "name": "@andornaut/pi-roam-vibe-acp",
   "version": "0.1.0",
-  "description": "Mistral Vibe's models in Pi Roam over the Agent Client Protocol, with Pi Roam's own tools and approvals.",
+  "description": "Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, with Pi Roam's own tools and approvals.",
   "license": "MIT",
+  "author": "andornaut",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andornaut/pi-roam-vibe-acp.git"
@@ -11,9 +12,13 @@
     "url": "https://github.com/andornaut/pi-roam-vibe-acp/issues"
   },
   "homepage": "https://github.com/andornaut/pi-roam-vibe-acp#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
+    "pi-package",
     "pi-roam",
-    "plugin",
+    "pi-roam-plugin",
     "mistral-vibe",
     "acp"
   ],
