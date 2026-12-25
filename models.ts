@@ -230,6 +230,8 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
         promptCache: promptCache.value,
         setPromptCache: (change, ctx) =>
           setPromptCache(promptCache, change, ctx),
+        commandPath: () =>
+          self.derive([offered.settings], ([now]) => vibeCommand(now.command)),
         settings: () => offered.settings,
         configure: (change, ctx) => offered.configure(change, ctx),
       };

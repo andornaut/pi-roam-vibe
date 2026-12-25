@@ -99,6 +99,8 @@ async function opened(
           modelsRefreshedAt: self.derive([settings.watch(self)], () => ({
             kind: "never" as const,
           })),
+          commandPath: () =>
+            self.derive([settings.watch(self)], ([now]) => now.command),
           promptCache: self.derive(
             [settings.watch(self)],
             () => DEFAULT_PROMPT_CACHE,

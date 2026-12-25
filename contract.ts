@@ -62,8 +62,8 @@ export const VibeModelsV1 = vibePlugin.thing("models", {
   seed: { name: "Mistral Vibe", input: {} },
 });
 
-/** The provider of the models `vibe-acp` offers. Only an Admin edits it: `command` names a program to run. */
-export const VibeModels = VibeModelsV1.evolve(
+/** Version 2: the provider with its settings. Only an Admin edits them: `command` names a program to run. */
+export const VibeModelsV2 = VibeModelsV1.evolve(
   (e) =>
     e
       .addState("settings", VibeSettings)
@@ -75,6 +75,26 @@ export const VibeModels = VibeModelsV1.evolve(
       .addTick("readSettings", {
         label: messages.message("tickReadSettings"),
         gives: ["settings"],
+      }),
+  {
+    for: { edit: "people" },
+    atLeast: { edit: admin, readSettings: viewer },
+    input: obj({}),
+  },
+);
+
+/** Version 3: the effective command path, derived from the settings for the Settings placeholder. */
+export const VibeModels = VibeModelsV2.evolve(
+  (e) =>
+    e
+      .addState("commandPath", str())
+      .changeTick("edit", {
+        label: messages.message("tickEdit"),
+        gives: ["read", "settings", "commandPath", "configure"],
+      })
+      .changeTick("readSettings", {
+        label: messages.message("tickReadSettings"),
+        gives: ["settings", "commandPath"],
       }),
   {
     for: { edit: "people" },

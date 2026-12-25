@@ -32,6 +32,7 @@ export const SETTINGS_READ = [
   "models",
   "modelsRefreshedAt",
   "settings",
+  "commandPath",
 ] as const;
 
 type Edit = Access<typeof VibeModels.contract, "edit"> | undefined;
@@ -51,13 +52,14 @@ export function VibeModelsSettings({
   held,
   readOnly,
 }: ThingSettingsProps<typeof VibeModels, typeof SETTINGS_READ>) {
-  const { info, models, modelsRefreshedAt, settings } = held.data;
+  const { commandPath, info, models, modelsRefreshedAt, settings } = held.data;
   const manage = readOnly ? undefined : held.can.manage;
   const refresh = manage?.refreshModels;
   const refreshing = useAction(manage);
   return (
     <Stack align="stretch" gap="small">
       <VibeOptions
+        commandPath={commandPath}
         edit={readOnly ? undefined : held.can.edit}
         settings={settings}
       />
@@ -85,9 +87,11 @@ export function VibeModelsSettings({
 
 /** The four settings, editable with Edit and read-only without. */
 export function VibeOptions({
+  commandPath,
   edit,
   settings,
 }: {
+  readonly commandPath: string;
   readonly edit: Edit;
   readonly settings: VibeSettings;
 }) {
@@ -135,6 +139,7 @@ export function VibeOptions({
             : t("commandInvalid")
         }
         label={t("command")}
+        placeholder={commandPath}
         value={settings.command}
       />
       <VibeField
@@ -162,6 +167,7 @@ function VibeField({
   hint,
   invalid,
   label,
+  placeholder,
   value,
 }: {
   readonly field: string;
@@ -171,6 +177,7 @@ function VibeField({
   readonly edit: Edit;
   readonly change: (typed: string) => VibeSettingsChange;
   readonly invalid: (typed: string) => string | undefined;
+  readonly placeholder?: string;
 }) {
   const { t } = useMessages(messages);
   const action = useAction(edit);
@@ -224,6 +231,7 @@ function VibeField({
           label={label}
           onChange={setDraft}
           onSubmit={() => void save()}
+          placeholder={placeholder}
           value={draft ?? value}
         />
       </RowList>

@@ -41,9 +41,16 @@ const edit = {
     return { ...DEFAULT_SETTINGS, ...change };
   },
 } as unknown as ComponentProps<typeof VibeOptions>["edit"];
+const COMMAND_PATH = "/opt/vibe-acp";
 
 it("turns on auto approval and says when it has no effect", async () => {
-  page.render(<VibeOptions edit={edit} settings={DEFAULT_SETTINGS} />);
+  page.render(
+    <VibeOptions
+      commandPath={COMMAND_PATH}
+      edit={edit}
+      settings={DEFAULT_SETTINGS}
+    />,
+  );
   await page.screen.findByText(/No effect while Vibe's own tools are off/);
   await page.user.click(
     page.screen.getByRole("switch", { name: /Auto approval/ }),
@@ -52,8 +59,29 @@ it("turns on auto approval and says when it has no effect", async () => {
   assert.deepEqual(page.errors, []);
 });
 
+it("shows the effective command path as a placeholder without saving it", async () => {
+  page.render(
+    <VibeOptions
+      commandPath={COMMAND_PATH}
+      edit={edit}
+      settings={DEFAULT_SETTINGS}
+    />,
+  );
+  const command = await page.screen.findByLabelText("vibe-acp path");
+  assert.equal(command.getAttribute("placeholder"), COMMAND_PATH);
+  assert.equal((command as HTMLInputElement).value, "");
+  assert.deepEqual(sent, []);
+  assert.deepEqual(page.errors, []);
+});
+
 it("saves a valid path and idle time, and holds back wrong ones", async () => {
-  page.render(<VibeOptions edit={edit} settings={DEFAULT_SETTINGS} />);
+  page.render(
+    <VibeOptions
+      commandPath={COMMAND_PATH}
+      edit={edit}
+      settings={DEFAULT_SETTINGS}
+    />,
+  );
   const command = await page.screen.findByLabelText("vibe-acp path");
   await page.user.type(command, "vibe-acp{Enter}");
   await page.screen.findByText(/Enter a full path/);
@@ -75,7 +103,13 @@ it("saves a valid path and idle time, and holds back wrong ones", async () => {
 });
 
 it("shows the settings without fields to a person who may not edit them", async () => {
-  page.render(<VibeOptions edit={undefined} settings={DEFAULT_SETTINGS} />);
+  page.render(
+    <VibeOptions
+      commandPath={COMMAND_PATH}
+      edit={undefined}
+      settings={DEFAULT_SETTINGS}
+    />,
+  );
   await page.screen.findByText("Auto approval");
   assert.equal(page.screen.queryAllByRole("textbox").length, 0);
   assert.deepEqual(page.errors, []);
