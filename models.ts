@@ -30,12 +30,14 @@ import {
 } from "@earendil-works/pi-roam/v1/providers";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
+  AccountCatalog,
   CheckSchedule,
   modelDefinition,
   modelInfo,
   ModelRows,
   modelRows,
   setPromptCache,
+  usableModels,
 } from "@earendil-works/pi-roam/v1/server/providers";
 import { discoverVibeModels } from "@juanbenjumea/pi-vibe-acp/models";
 
@@ -64,6 +66,14 @@ const Settings = vibePlugin.table("settings", {
   key: ["id"],
 });
 const SETTINGS_ID = "pi";
+
+/** The last list Vibe gave, one row. A start offers it at once, before Vibe answers. */
+const Lists = vibePlugin.table("models-list", {
+  version: 1,
+  columns: { id: str(), entry: json(AccountCatalog, { version: 1 }) },
+  key: ["id"],
+});
+const LIST_ID = "pi";
 
 /** Version 1 of the offered catalog, before settings. */
 const VibeModelsOfferedV1 = vibePlugin.local("models-offered", {
@@ -109,16 +119,28 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
   host.serve(VibeModelsOffered, (_params, self) => {
     const table = self.table(Settings);
     const settings = self.writable<VibeSettings>(DEFAULT_SETTINGS);
+    const lists = self.table(Lists);
     const listing = self.writable<Listing>(INITIAL);
+    const save = (entry: AccountCatalog, ctx: Context) =>
+      self.tx(async (tx) => {
+        tx.put(lists, { id: LIST_ID, entry });
+        return null;
+      }, ctx);
     const schedule = new CheckSchedule();
     schedule.dueAt(Number.POSITIVE_INFINITY);
     self.open(
       async (ctx) => {
-        const row = await self.tx(
-          async (tx) => tx.get(table, { id: SETTINGS_ID }),
+        const [row, list] = await self.tx(
+          async (tx) => [
+            await tx.get(table, { id: SETTINGS_ID }),
+            await tx.get(lists, { id: LIST_ID }),
+          ],
           ctx,
         );
         settings.set(row?.settings ?? DEFAULT_SETTINGS);
+        if (list !== undefined) {
+          listing.set(listed(list.entry));
+        }
         schedule.dueAt(0);
       },
       () => {},
@@ -126,7 +148,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
     self.onLive((ctx) =>
       schedule.run(async (context) => {
         try {
-          await refresh(listing, settings.value.command, false, context);
+          await refresh(listing, save, settings.value.command, false, context);
           schedule.dueAt(Number.POSITIVE_INFINITY);
         } catch (error) {
           if (context.abortSignal?.aborted === true) {
@@ -155,6 +177,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
       refresh: async () => {
         await refresh(
           listing,
+          save,
           settings.value.command,
           true,
           BACKGROUND_CONTEXT,
@@ -189,6 +212,7 @@ export function serveVibeModels(host: FacetHost<PiRoamPrincipal>): void {
       remove: async (_args, ctx) => {
         await self.tx(async (tx) => {
           tx.delete(table, { id: SETTINGS_ID });
+          tx.delete(lists, { id: LIST_ID });
           return null;
         }, ctx);
         settings.set(DEFAULT_SETTINGS);
@@ -268,9 +292,20 @@ async function checkCommand(command: string): Promise<void> {
   }
 }
 
-/** Asks `vibe-acp` for its models. A failure keeps the last list. */
+/** A stored list as it is offered. */
+function listed({ checkedAt, models }: AccountCatalog): Listing {
+  return {
+    // Checked by `usableModels` before they were stored.
+    models: models as readonly ChatModel[],
+    catalog: { kind: "listed" },
+    refreshedAt: { kind: "refreshed", at: epochOf(checkedAt) },
+  };
+}
+
+/** Asks `vibe-acp` for its models and saves them. A failure or an empty answer keeps the last list. */
 async function refresh(
   listing: Writable<Listing>,
+  save: (entry: AccountCatalog, context: Context) => Promise<unknown>,
   configured: string,
   fresh: boolean,
   context: Context,
@@ -281,7 +316,7 @@ async function refresh(
   }
   const args = vibeArgs();
   try {
-    const models = await discoverVibeModels({
+    const found = await discoverVibeModels({
       cwd: tmpdir(),
       command: vibeCommand(configured),
       env: { ...process.env },
@@ -289,11 +324,16 @@ async function refresh(
       signal: AbortSignal.any(signals),
       ...(args === undefined ? {} : { args }),
     });
-    listing.set({
-      models: models as unknown as readonly ChatModel[],
-      catalog: { kind: "listed" },
-      refreshedAt: { kind: "refreshed", at: epochOf(Date.now()) },
-    });
+    const models = usableModels(found, "Mistral Vibe's list");
+    if (models.length === 0) {
+      throw new Error("andornaut.pi-roam-vibe-acp: vibe-acp listed no models");
+    }
+    const entry: AccountCatalog = {
+      models: models.map(modelDefinition),
+      checkedAt: Date.now(),
+    };
+    await save(entry, context);
+    listing.set(listed(entry));
   } catch (error) {
     if (listing.value.refreshedAt.kind === "never") {
       listing.set({

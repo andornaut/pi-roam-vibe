@@ -306,6 +306,33 @@ it("continues a conversation after Pi Roam restarts", async () => {
   assert.ok((await started()).length > before.length);
 });
 
+/** The models offered to new agents now, without waiting for a later refresh. */
+async function offered(): Promise<string[]> {
+  return t.host.root(async (ctx) => {
+    const models = withTicks(
+      await ctx.get(SessionModels, { workspace: await piOf(), agents: "new" }),
+      "worker",
+    )!;
+    await until(models.complete, Boolean, within("the models", ctx));
+    return (await models.list({}, ctx)).flatMap((row) =>
+      row.models.map(({ model }) => model),
+    );
+  }, context);
+}
+
+it("offers the last list at once after a restart and a replacement, while Vibe does not answer", async () => {
+  await start();
+  process.env.PI_ROAM_VIBE_ACP_ARGS = JSON.stringify(["-e", "process.exit(1)"]);
+  // eslint-disable-next-line require-atomic-updates -- Cases run one at a time.
+  t = await t.restart(context);
+  assert.deepEqual(await offered(), ["fake-one", "fake-two"]);
+  const file = join(scratch, "plugin", "models.ts");
+  const source = await readFile(file, "utf8");
+  await writeFile(file, source.replace("listed no models", "listed nothing"));
+  await t.apply(context);
+  assert.deepEqual(await offered(), ["fake-one", "fake-two"]);
+});
+
 type Report = {
   readonly permissionOutcomes: readonly string[];
   readonly env: { readonly VIBE_DEFAULT_AGENT: string | null };
