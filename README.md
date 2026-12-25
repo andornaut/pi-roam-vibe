@@ -92,17 +92,6 @@ npm install --ignore-scripts
 pi-roam plugin install .
 ```
 
-For host-side checks without containers:
-
-```bash
-npm install --ignore-scripts
-npx husky
-npm run format
-npm run check
-npm test
-npm run test:page
-```
-
 The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to a commit in `package.json`.
 
 ## License
