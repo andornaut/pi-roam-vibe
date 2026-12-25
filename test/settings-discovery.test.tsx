@@ -1,4 +1,4 @@
-// The provider's Settings part as Plugin Settings finds it: registered in ThingPages, drawn by ThingPart, with
+// The provider's Settings part as Plugin settings finds it: registered in ThingPages, drawn by ThingPart, with
 // the access of the person who reads it.
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
@@ -39,7 +39,7 @@ const provider = ids.thing("vibe", VibeModels);
 let page: PageStandIns | undefined;
 afterEach(() => page?.close(context));
 
-/** Draws the Settings part of each thing whose kind registered one, as Plugin Settings does. */
+/** Draws the Settings part of each thing whose kind registered one, as Plugin settings does. */
 function Discovered({ readOnly }: { readonly readOnly: boolean }) {
   const pages = useRegistry(ThingPages);
   const listed = useThings(PI_WORKSPACE, { from: "here" });

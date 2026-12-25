@@ -15,7 +15,7 @@ Pi Roam plugin that adds Mistral Vibe's models over the Agent Client Protocol, w
 ## Requirements
 
 - Pi Roam `^1.11.0`
-- Mistral Vibe on the machine that runs Pi Roam, with `vibe-acp`.
+- Mistral Vibe on the machine that runs Pi Roam, with `vibe-acp`
 - A Vibe sign-in for the account that runs Pi Roam: run `vibe --setup` once
 - Node.js `26.15.1` or later for development
 
@@ -33,7 +33,7 @@ This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 
 ## Configuration
 
-Open **Settings** on the **Mistral Vibe** provider, or the same form in [Plugin Settings](https://github.com/andornaut/pi-roam-plugin-settings). The settings apply to the whole Pi, and only an Admin can change them. A change applies from each conversation's next message.
+Open **Settings** on the **Mistral Vibe** provider, or the same form in [Plugin settings](https://github.com/andornaut/pi-roam-plugin-settings). The settings apply to the whole Pi, and only an Admin can change them. A change applies from each conversation's next message.
 
 | Setting                               | Default | Meaning                                                                                  |
 | ------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
