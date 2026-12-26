@@ -38,7 +38,7 @@
     "node": ">=26.15.1"
   },
   "dependencies": {
-    "@andornaut/pi-vibe-acp": "0.11.0",
+    "@andornaut/pi-vibe-acp": "https://codeload.github.com/andornaut/pi-vibe-acp/tar.gz/48e9ab3f46edfc2d750e7d6c6d457a9accc96152",
     "@earendil-works/pi-ai": "1.11.0"
   },
   "peerDependencies": {

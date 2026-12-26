@@ -92,7 +92,7 @@ npm install --ignore-scripts
 pi-roam plugin install .
 ```
 
-The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to an exact version in `package.json`.
+The Vibe client is [our fork](https://github.com/andornaut/pi-vibe-acp) of `pi-vibe-acp`, pinned to a commit in `package.json`.
 
 ### Releasing
 
