@@ -51,7 +51,7 @@ import {
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FAKE = join(
   ROOT,
-  "node_modules/@andornaut/pi-vibe-acp/tests/fake-agent.mjs",
+  "node_modules/@andornaut/pi-vibe-acp/test/fake-agent.mjs",
 );
 
 // The checks container runs as a user without a passwd entry.
